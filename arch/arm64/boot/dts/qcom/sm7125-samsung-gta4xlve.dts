@@ -5,6 +5,7 @@
 
 /dts-v1/;
 
+#include <dt-bindings/phy/phy-qcom-qusb2.h>
 #include <dt-bindings/firmware/qcom,scm.h>
 #include <dt-bindings/interrupt-controller/irq.h>
 
@@ -292,4 +293,20 @@
 
 &venus {
 	firmware-name = "qcom/sm7125/gta4xlve/venus.mbn";
+};
+
+&usb_1_dwc3 {
+	/* USB2 LPM (L1) in gadget mode causes link drops, as on the vendor kernel */
+	snps,usb2-gadget-lpm-disable;
+	snps,has-lpm-erratum;
+	snps,hird-threshold = /bits/ 8 <0x10>;
+};
+
+&usb_1_hsphy {
+	/* PHY tuning taken from the vendor device tree (TUNE1/TUNE2/IMP_CTRL1/BIAS_CTRL2) */
+	qcom,preemphasis-level = <QUSB2_V2_PREEMPHASIS_15_PERCENT>;
+	qcom,preemphasis-width = <QUSB2_V2_PREEMPHASIS_WIDTH_HALF_BIT>;
+	qcom,hsdisc-trim-value = <3>;
+	qcom,imp-res-offset-value = <0x08>;
+	qcom,bias-ctrl-value = <0x16>;
 };
