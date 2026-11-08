@@ -310,3 +310,19 @@
 	qcom,imp-res-offset-value = <0x08>;
 	qcom,bias-ctrl-value = <0x16>;
 };
+
+/ {
+	battery: battery {
+		compatible = "simple-battery";
+		charge-full-design-microamp-hours = <7040000>;
+		energy-full-design-microwatt-hours = <27170000>;
+		voltage-min-design-microvolt = <3400000>;
+		voltage-max-design-microvolt = <4400000>;
+	};
+};
+
+&i2c4 {
+	sm5714-fg@71 {
+		monitored-battery = <&battery>;
+	};
+};
