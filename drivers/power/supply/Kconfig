@@ -1254,7 +1254,7 @@ config MACSMC_POWER
 
 config BATTERY_SM5714
 	tristate "SiliconMitus SM5714 Fuel Gauge support"
-	depends on I2C
+	depends on I2C && IIO && HWMON
 	help
 	  Say Y here to enable support for the Fuel-Gauge unit of the SM5714
 	  multi-function device.
