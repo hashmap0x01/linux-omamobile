@@ -4283,7 +4283,7 @@
 			#sound-dai-cells = <1>;
 		};
 
-		swr1: soundwire-controller@62610000 {
+		swr1: soundwire@62610000 {
 			reg = <0 0x62610000 0 0x2000>;
 			compatible = "qcom,soundwire-v1.5.1";
 			status = "disabled";
@@ -4330,7 +4330,7 @@
 			#sound-dai-cells = <1>;
 		};
 
-		swr2: soundwire-controller@62630000 {
+		swr2: soundwire@62630000 {
 			reg = <0 0x62630000 0 0x2000>;
 			compatible = "qcom,soundwire-v1.5.1";
 			status = "disabled";
@@ -4369,6 +4369,30 @@
 			clocks = <&q6afecc LPASS_HW_MACRO_VOTE LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
 				<&q6afecc LPASS_HW_DCODEC_VOTE LPASS_CLK_ATTRIBUTE_COUPLE_NO>;
 			clock-names = "core", "audio";
+
+			i2s1_active: i2s1-active-state {
+				clk-pins {
+					pins = "gpio6";
+					function = "i2s1_clk";
+					drive-strength = <8>;
+					bias-disable;
+					output-high;
+				};
+				ws-pins {
+					pins = "gpio7";
+					function = "i2s1_ws";
+					drive-strength = <8>;
+					bias-disable;
+					output-high;
+				};
+				data-pins {
+					pins = "gpio8", "gpio9";
+					function = "i2s1_data";
+					drive-strength = <8>;
+					bias-disable;
+					output-high;
+				};
+			};
 
 			wsa_swr_active: wsa-swr-active-state {
 				clk-pins {
