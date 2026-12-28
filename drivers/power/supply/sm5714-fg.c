@@ -9,6 +9,11 @@
  */
 
 #include <linux/i2c.h>
+#include <linux/hwmon.h>
+#include <linux/iio/consumer.h>
+#include <linux/property.h>
+
+#include "sm5714-fg-temp.h"
 #include <linux/kernel.h>
 #include <linux/module.h>
 #include <linux/mutex.h>
@@ -43,6 +48,9 @@ struct sm5714_fg {
 	int energy_full_design_uwh;
 	int voltage_min_design_uv;
 	int voltage_max_design_uv;
+	struct iio_channel *battery_temp;
+	struct sm5714_temp_point *temp_table;
+	unsigned int temp_points;
 };
 
 static enum power_supply_property sm5714_fg_props[] = {
@@ -204,15 +212,20 @@ static int sm5714_fg_get_property(struct power_supply *psy,
 		val->intval = POWER_SUPPLY_TECHNOLOGY_LION;
 		break;
 	case POWER_SUPPLY_PROP_TEMP:
-		raw = sm5714_fg_read_sram(drv, SM5714_FG_ADDR_SRAM_TEMPERATURE);
-		if (raw < 0)
-			return raw;
-		/* 0.1 degC, scaling as in the downstream driver */
-		tmp = (((raw & 0x7fff) * 10) * 2989) >> 19;
-		val->intval = (raw & SM5714_FG_SIGN) ? -tmp : tmp;
-		break;
+		/* The SRAM sensor is not this board's battery thermistor. */
+		if (!drv->battery_temp)
+			return -ENODATA;
+		ret = iio_read_channel_raw(drv->battery_temp, &raw);
+		if (ret < 0)
+			return ret;
+		if (ret != IIO_VAL_INT)
+			return -EIO;
+		return sm5714_battery_temp_from_adc(drv->temp_table,
+				drv->temp_points, raw, &val->intval);
 	case POWER_SUPPLY_PROP_CAPACITY:
 		ret = sm5714_fg_soc_permille(drv, &tmp);
+		if (ret)
+			return ret;
 		val->intval = DIV_ROUND_CLOSEST(tmp, 10);
 		break;
 	case POWER_SUPPLY_PROP_VOLTAGE_NOW:
@@ -237,6 +250,8 @@ static int sm5714_fg_get_property(struct power_supply *psy,
 		break;
 	case POWER_SUPPLY_PROP_CHARGE_NOW:
 		ret = sm5714_fg_soc_permille(drv, &tmp);
+		if (ret)
+			return ret;
 		val->intval = (int)div_u64((u64)drv->charge_full_design_uah * tmp, 1000);
 		break;
 	case POWER_SUPPLY_PROP_ENERGY_FULL_DESIGN:
@@ -245,6 +260,8 @@ static int sm5714_fg_get_property(struct power_supply *psy,
 		break;
 	case POWER_SUPPLY_PROP_ENERGY_NOW:
 		ret = sm5714_fg_soc_permille(drv, &tmp);
+		if (ret)
+			return ret;
 		val->intval = (int)div_u64((u64)drv->energy_full_design_uwh * tmp, 1000);
 		break;
 	case POWER_SUPPLY_PROP_VOLTAGE_MIN_DESIGN:
@@ -295,11 +312,88 @@ static void sm5714_fg_get_battery_info(struct sm5714_fg *drv)
 			(int)div_u64((u64)drv->charge_full_design_uah * 386, 100);
 }
 
+static umode_t sm5714_hwmon_visible(const void *data,
+		enum hwmon_sensor_types type, u32 attr, int channel)
+{
+	if (type == hwmon_temp &&
+	    (attr == hwmon_temp_input || attr == hwmon_temp_label))
+		return 0444;
+	return 0;
+}
+
+static int sm5714_hwmon_read(struct device *dev, enum hwmon_sensor_types type,
+		u32 attr, int channel, long *val)
+{
+	struct sm5714_fg *drv = dev_get_drvdata(dev);
+	int raw;
+
+	if (type != hwmon_temp || attr != hwmon_temp_input)
+		return -EOPNOTSUPP;
+	raw = sm5714_fg_read_sram(drv, SM5714_FG_ADDR_SRAM_TEMPERATURE);
+	return sm5714_sram_temp_from_raw(raw, val);
+}
+
+static int sm5714_hwmon_label(struct device *dev, enum hwmon_sensor_types type,
+		u32 attr, int channel, const char **label)
+{
+	if (type != hwmon_temp || attr != hwmon_temp_label)
+		return -EOPNOTSUPP;
+	*label = "SM5714 SRAM sensor (not battery thermistor)";
+	return 0;
+}
+
+static const struct hwmon_ops sm5714_hwmon_ops = {
+	.is_visible = sm5714_hwmon_visible,
+	.read = sm5714_hwmon_read,
+	.read_string = sm5714_hwmon_label,
+};
+
+static const struct hwmon_channel_info * const sm5714_hwmon_info[] = {
+	HWMON_CHANNEL_INFO(temp, HWMON_T_INPUT | HWMON_T_LABEL),
+	NULL
+};
+
+static const struct hwmon_chip_info sm5714_hwmon_chip = {
+	.ops = &sm5714_hwmon_ops,
+	.info = sm5714_hwmon_info,
+};
+
+static int sm5714_fg_get_temperature_channel(struct sm5714_fg *drv)
+{
+	struct device *dev = &drv->i2c->dev;
+	const char *property = "siliconmitus,battery-temperature-table";
+	int cells, ret;
+
+	if (!device_property_present(dev, "io-channels")) {
+		if (device_property_present(dev, property))
+			return -EINVAL;
+		return 0; /* No battery temperature, never substitute the SRAM sensor. */
+	}
+	cells = device_property_count_u32(dev, property);
+	if (cells < 4 || cells > 128 || cells % 2)
+		return dev_err_probe(dev, -EINVAL, "invalid battery temperature table\n");
+	drv->temp_points = cells / 2;
+	drv->temp_table = devm_kcalloc(dev, drv->temp_points,
+				     sizeof(*drv->temp_table), GFP_KERNEL);
+	if (!drv->temp_table)
+		return -ENOMEM;
+	ret = device_property_read_u32_array(dev, property,
+					   (u32 *)drv->temp_table, cells);
+	if (ret || !sm5714_temp_table_valid(drv->temp_table, drv->temp_points))
+		return dev_err_probe(dev, -EINVAL, "invalid battery temperature points\n");
+	drv->battery_temp = devm_iio_channel_get(dev, "battery-temperature");
+	if (IS_ERR(drv->battery_temp))
+		return dev_err_probe(dev, PTR_ERR(drv->battery_temp),
+				     "battery thermistor channel unavailable\n");
+	return 0;
+}
+
 static int sm5714_fg_probe(struct i2c_client *i2c)
 {
 	struct power_supply_config fg_cfg = { };
 	struct sm5714_fg *drv;
-	int uv, ua, soc;
+	struct device *hwmon;
+	int uv, ua, soc, ret;
 
 	drv = devm_kzalloc(&i2c->dev, sizeof(*drv), GFP_KERNEL);
 	if (!drv)
@@ -308,6 +402,10 @@ static int sm5714_fg_probe(struct i2c_client *i2c)
 	mutex_init(&drv->lock);
 	i2c_set_clientdata(i2c, drv);
 
+	ret = sm5714_fg_get_temperature_channel(drv);
+	if (ret)
+		return ret;
+
 	fg_cfg.drv_data = drv;
 	fg_cfg.fwnode = dev_fwnode(&i2c->dev);
 
@@ -315,6 +413,12 @@ static int sm5714_fg_probe(struct i2c_client *i2c)
 	if (IS_ERR(drv->psy))
 		return dev_err_probe(&i2c->dev, PTR_ERR(drv->psy),
 				     "failed to register power supply\n");
+
+hwmon = devm_hwmon_device_register_with_info(&i2c->dev, "sm5714_gauge_sensor",
+						  drv, &sm5714_hwmon_chip, NULL);
+	if (IS_ERR(hwmon))
+		return dev_err_probe(&i2c->dev, PTR_ERR(hwmon),
+				     "failed to register gauge sensor\n");
 
 	sm5714_fg_get_battery_info(drv);
 

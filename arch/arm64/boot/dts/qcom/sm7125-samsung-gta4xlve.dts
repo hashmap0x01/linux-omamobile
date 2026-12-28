@@ -102,6 +102,16 @@
 &display_panel {
 	compatible = "boe,tv104wum";
 
+	/*
+	 * sm7125-samsung-common.dtsi defines AMOLED supplies and an active-low
+	 * reset-gpios on TLMM GPIO8. Keeping reset-gpios alongside enable-gpios
+	 * on the same pin triggers gpiolib-shared (consumer=shared) and defers
+	 * panel-himax-hx83102 indefinitely.
+	 */
+	/delete-property/ reset-gpios;
+	/delete-property/ vddio-supply;
+	/delete-property/ vci-supply;
+
 	pp1800-supply = <&vreg_l13a_1p8>;
 	avdd-supply = <&lcd_bias_vp>;
 	avee-supply = <&lcd_bias_vn>;
@@ -109,6 +119,15 @@
 	enable-gpios = <&tlmm 8 GPIO_ACTIVE_HIGH>;
 
 	status = "okay";
+};
+
+&mdss {
+	/*
+	 * Reset MDSS on probe so bootloader continuous-splash state does not
+	 * leave disp_cc_mdss_pclk0_clk_src wedged or DSI_CTRL_ENABLE stuck in
+	 * video-busy mode during panel-himax-hx83102 DCS initialization.
+	 */
+	resets = <&dispcc DISP_CC_MDSS_CORE_BCR>;
 };
 
 &gpu_zap_shader {
@@ -253,7 +272,7 @@
 	status = "okay";
 
 	touchscreen@0 {
-		compatible = "himax,hx83102e";
+		compatible = "samsung,gta4xlve-hx83102e", "himax,hx83102e";
 		reg = <0>;
 		spi-max-frequency = <7000000>;
 
@@ -324,5 +343,52 @@
 &i2c4 {
 	sm5714-fg@71 {
 		monitored-battery = <&battery>;
+		io-channels = <&pm6150_adc ADC5_AMUX_THM3_100K_PU>;
+		io-channel-names = "battery-temperature";
+		/* Actual SM-P613 recovery table: raw ADC code, 0.1 degrees C. */
+		siliconmitus,battery-temperature-table =
+			<2078 900>,
+			<2363 850>,
+			<2741 800>,
+			<3214 750>,
+			<3780 700>,
+			<4463 650>,
+			<5263 600>,
+			<6277 550>,
+			<7381 500>,
+			<8575 450>,
+			<9863 400>,
+			<11211 350>,
+			<12783 300>,
+			<14440 250>,
+			<15936 200>,
+			<17688 150>,
+			<19353 100>,
+			<20894 50>,
+			<22168 0>,
+			<23518 (-50)>,
+			<24622 (-100)>,
+			<25594 (-150)>,
+			<26567 (-200)>;
+	};
+};
+
+/* Gate-1 diagnostic profile: no inherited phone charging policy. */
+&i2c4 {
+	sm5714-charger@49 {
+		/delete-property/ siliconmitus,enable-autostop;
+		/delete-property/ siliconmitus,input-current-limit;
+		/delete-property/ siliconmitus,charging-current;
+		/delete-property/ siliconmitus,topoff-current;
+	};
+};
+
+/* Match the actual battery thermistor channel's reference and settle time. */
+&pm6150_adc {
+	channel@4f {
+		reg = <ADC5_AMUX_THM3_100K_PU>;
+		label = "battery_thermistor";
+		qcom,ratiometric;
+		qcom,hw-settle-time = <200>;
 	};
 };
