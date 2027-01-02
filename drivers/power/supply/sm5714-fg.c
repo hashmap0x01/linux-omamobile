@@ -409,18 +409,20 @@ static int sm5714_fg_probe(struct i2c_client *i2c)
 	fg_cfg.drv_data = drv;
 	fg_cfg.fwnode = dev_fwnode(&i2c->dev);
 
+	sm5714_fg_get_battery_info(drv);
+
 	drv->psy = devm_power_supply_register(&i2c->dev, &sm5714_fg_desc, &fg_cfg);
 	if (IS_ERR(drv->psy))
 		return dev_err_probe(&i2c->dev, PTR_ERR(drv->psy),
 				     "failed to register power supply\n");
 
-hwmon = devm_hwmon_device_register_with_info(&i2c->dev, "sm5714_gauge_sensor",
-						  drv, &sm5714_hwmon_chip, NULL);
+	hwmon = devm_hwmon_device_register_with_info(&i2c->dev,
+							     "sm5714_gauge_sensor",
+							     drv, &sm5714_hwmon_chip,
+							     NULL);
 	if (IS_ERR(hwmon))
 		return dev_err_probe(&i2c->dev, PTR_ERR(hwmon),
 				     "failed to register gauge sensor\n");
-
-	sm5714_fg_get_battery_info(drv);
 
 	if (!sm5714_fg_vbat(drv, SM5714_FG_ADDR_SRAM_VBAT, &uv) &&
 	    !sm5714_fg_current(drv, SM5714_FG_ADDR_SRAM_CURRENT, &ua) &&

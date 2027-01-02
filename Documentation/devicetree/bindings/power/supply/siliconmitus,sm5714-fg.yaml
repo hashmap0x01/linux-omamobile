@@ -51,8 +51,14 @@ required:
   - reg
 
 dependencies:
-  io-channels: [io-channel-names, "siliconmitus,battery-temperature-table"]
-  io-channel-names: [io-channels, "siliconmitus,battery-temperature-table"]
-  siliconmitus,battery-temperature-table: [io-channels, io-channel-names]
+  io-channels:
+    - io-channel-names
+    - siliconmitus,battery-temperature-table
+  io-channel-names:
+    - io-channels
+    - siliconmitus,battery-temperature-table
+  siliconmitus,battery-temperature-table:
+    - io-channels
+    - io-channel-names
 
 unevaluatedProperties: false
