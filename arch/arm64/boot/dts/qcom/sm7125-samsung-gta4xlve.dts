@@ -72,13 +72,6 @@
 	 * compatible the driver looks for apbtfw32.tlv, which does not exist.
 	 */
 	compatible = "qcom,wcn3991-bt";
-
- /*
-  * The controller needs a valid address; the a72q default is the QCA
-  * firmware default and leaves it unconfigured. On this tablet the address
-  * is read from /efs by userspace (omamobile-gta4xlveu-bt-address).
-  */
-	local-bd-address = [00 00 00 00 00 00];
 };
 
 &{/gpio-keys} {
