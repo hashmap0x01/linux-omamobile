@@ -73,15 +73,12 @@
 	 */
 	compatible = "qcom,wcn3991-bt";
 
-	/*
-	 * This tablet's own address, read from /efs/bluetooth/bt_addr
-	 * (placeholder here, see docs/hacks.md), stored little-endian as the binding wants.
-	 * a72q's common dtsi carries what is really the QCA firmware default,
-	 * so writing it back is a no-op and the controller stays unconfigured:
-	 * it comes UP at the HCI level but never appears in the management
-	 * index list, and bluetoothd reports "No default controller".
-	 */
-	local-bd-address = [00 00 00 00 00 00]; /* REPLACE with your own address */
+ /*
+  * The controller needs a valid address; the a72q default is the QCA
+  * firmware default and leaves it unconfigured. On this tablet the address
+  * is read from /efs by userspace (omamobile-gta4xlveu-bt-address).
+  */
+	local-bd-address = [00 00 00 00 00 00];
 };
 
 &{/gpio-keys} {
@@ -374,7 +371,7 @@
 	};
 };
 
-/* Gate-1 diagnostic profile: no inherited phone charging policy. */
+/* No inherited phone charging policy; charging is managed/read-only for now. */
 &i2c4 {
 	sm5714-charger@49 {
 		/delete-property/ siliconmitus,enable-autostop;
