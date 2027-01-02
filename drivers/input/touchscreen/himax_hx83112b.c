@@ -113,7 +113,6 @@ struct himax_ts_data {
 	int irq;
 	struct regmap *regmap;
 	struct touchscreen_properties props;
-	unsigned int report_debug_count;
 };
 
 static const struct regmap_config himax_regmap_config = {
@@ -333,13 +332,6 @@ static int himax_handle_input(struct himax_ts_data *ts)
 	}
 
 	if (!himax_event_valid(data, report_size)) {
-		/* Bounded bring-up evidence; never accept a rejected report. */
-		if (report_size == 80 && read_size == HIMAX_EVENT_STACK_SIZE &&
-		    ts->report_debug_count < 3) {
-			ts->report_debug_count++;
-			dev_info(ts->dev, "HIMAX_DIAG128 %64phN%64phN\n",
-				 data, data + 64);
-		}
 		dev_err_ratelimited(ts->dev, "Invalid touch report (%zu bytes)\n",
 				   report_size);
 		return 0;

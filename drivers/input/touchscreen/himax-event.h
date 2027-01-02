@@ -16,6 +16,13 @@ static inline bool himax_event_valid(const u8 *data, size_t length)
 		sum += data[i];
 		nonzero |= data[i] != 0;
 	}
-	return nonzero && !(sum & 0xff);
+	/*
+	 * Samsung's 80-byte extended report can arrive as all-zero; do not turn
+	 * that into a false release. Keep the original checksum-only rule for the
+	 * 56-byte report used by existing boards.
+	 */
+	if (length == 80 && !nonzero)
+		return false;
+	return !(sum & 0xff);
 }
 #endif
