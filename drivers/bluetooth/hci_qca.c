@@ -1970,27 +1970,29 @@ static int qca_setup(struct hci_uart *hu)
 	case QCA_WCN3950:
 	case QCA_WCN3988:
 	case QCA_WCN3990:
-	case QCA_WCN3991:
 	case QCA_WCN3998:
 		soc_name = "wcn399x";
+		break;
+
+	case QCA_WCN3991:
+		soc_name = "wcn399x";
 		/*
-		 * These claim extended advertising in their LE features but
-		 * answer HCI_OP_LE_READ_NUM_SUPPORTED_ADV_SETS with Command
+		 * On the SM-P613 (WCN3991) this controller claims extended
+		 * advertising in its LE features but answers
+		 * HCI_OP_LE_READ_NUM_SUPPORTED_ADV_SETS with Command
 		 * Disallowed, which aborts initialisation and leaves the
-		 * controller down. They likewise claim the extended scanning
-		 * commands and then never answer LE Set Extended Scan
+		 * controller down. It likewise claims the extended scanning
+		 * commands and then never answers LE Set Extended Scan
 		 * Parameters at all, so discovery times out.
 		 */
 		hci_set_quirk(hdev, HCI_QUIRK_BROKEN_EXT_ADV);
 		hci_set_quirk(hdev, HCI_QUIRK_BROKEN_EXT_SCAN);
 		/*
-		 * They advertise LE Extended Create Connection in their
-		 * supported commands as well, and answer it with Command
-		 * Disallowed, so no LE connection is ever established: every
-		 * attempt comes back as MGMT_STATUS_BUSY once the 0x0c reply
-		 * has been through -EBUSY and back. This is a separate quirk
-		 * from HCI_QUIRK_BROKEN_EXT_ADV -- use_ext_conn() does not
-		 * consult ext_adv_capable().
+		 * It also advertises LE Extended Create Connection in its
+		 * supported commands and answers it with Command Disallowed,
+		 * so no LE connection is ever established. This is a separate
+		 * quirk from HCI_QUIRK_BROKEN_EXT_ADV -- use_ext_conn() does
+		 * not consult ext_adv_capable().
 		 */
 		hci_set_quirk(hdev, HCI_QUIRK_BROKEN_EXT_CREATE_CONN);
 		break;
