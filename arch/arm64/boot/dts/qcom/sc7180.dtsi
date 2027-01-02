@@ -4252,6 +4252,7 @@
 		vamacro: codec@62770000 {
 			compatible = "qcom,sm8250-lpass-va-macro";
 			reg = <0 0x62770000 0 0x1000>;
+			status = "disabled";
 			clocks = <&q6afecc LPASS_CLK_ID_TX_CORE_MCLK LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
 				<&q6afecc LPASS_HW_MACRO_VOTE LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
 				<&q6afecc LPASS_HW_DCODEC_VOTE LPASS_CLK_ATTRIBUTE_COUPLE_NO>;
